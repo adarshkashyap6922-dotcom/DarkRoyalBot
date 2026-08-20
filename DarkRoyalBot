@@ -1,0 +1,813 @@
+import os
+import uuid
+import logging
+from datetime import datetime
+
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    CallbackQueryHandler,
+    ContextTypes,
+)
+
+# =========================================================
+# CONFIG
+# =========================================================
+
+BOT_TOKEN = os.getenv("8987658787:AAF1qAywpahfrgxw6gQAf5X2Z5uoN5utUL0")
+
+# तुम्हारा Admin ID
+ADMIN_IDS = {8199556391}
+
+SUPPORT = "@KASHYAPP_1"
+
+logging.basicConfig(
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    level=logging.INFO,
+)
+
+# =========================================================
+# PRODUCTS
+# =========================================================
+
+PRODUCTS = {
+
+    "bgmi": {
+        "title": "🎮 BGMI / PUBG MOBILE UC",
+        "items": [
+            ("UC 4,600 + 1,000 Bonus", 1250),
+            ("UC 9,099 + 2,000 Bonus", 2300),
+            ("UC 9,999 + 2,500 Bonus", 2500),
+            ("UC 50,000 + 10,000 Bonus", 12000),
+            ("UC 100,000 + 22,000 Bonus", 22000),
+            ("UC 250,000 + 60,000 Bonus", 50000),
+            ("UC 500,000 + 120,000 Bonus", 95000),
+        ],
+    },
+
+    "freefire": {
+        "title": "🔥 FREE FIRE / FF MAX",
+        "items": [
+            ("2,500 Diamonds + 500 Bonus", 700),
+            ("5,000 Diamonds + 1,200 Bonus", 1500),
+            ("10,000 Diamonds + 2,500 Bonus", 2900),
+            ("50,000 Diamonds + 12,000 Bonus", 14000),
+            ("100,000 Diamonds + 25,000 Bonus", 27000),
+            ("250,000 Diamonds + 60,000 Bonus", 65000),
+        ],
+    },
+
+    "membership": {
+        "title": "👑 ROYAL MEMBERSHIP",
+        "items": [
+            ("1 Weekly + 100 Bonus Diamonds", 145),
+            ("2 Weekly + 220 Bonus Diamonds", 290),
+            ("4 Weekly + 450 Bonus Diamonds", 580),
+            ("5 Weekly + 600 Bonus Diamonds", 725),
+            ("15 Weekly + 2,000 Bonus Diamonds", 2175),
+
+            ("1 Monthly + 500 Bonus Diamonds", 759),
+            ("2 Monthly + 1,100 Bonus Diamonds", 1520),
+            ("5 Monthly + 3,000 Bonus Diamonds", 3750),
+
+            ("1 Monthly + 1 Weekly + 650 Bonus Diamonds", 899),
+        ],
+    },
+
+    "iphone": {
+        "title": "🍎 IPHONE STORE",
+        "items": [
+            ("iPhone 13", 15000),
+            ("iPhone 14", 15000),
+            ("iPhone 15", 20000),
+            ("iPhone 15 Pro", 25000),
+            ("iPhone 15 Pro Max", 30000),
+            ("iPhone 16", 35000),
+            ("iPhone 16 Pro", 40000),
+            ("iPhone 16 Pro Max", 45000),
+            ("iPhone 17", 50000),
+            ("iPhone 17 Pro", 55000),
+            ("iPhone 17 Pro Max", 60000),
+            ("iPhone Air", 45000),
+        ],
+    },
+}
+
+# =========================================================
+# DATABASE
+# =========================================================
+
+USERS = set()
+ORDERS = {}
+
+# =========================================================
+# KEYBOARDS
+# =========================================================
+
+def main_menu():
+
+    return InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton(
+                "🎮 BGMI / UC",
+                callback_data="category:bgmi"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "🔥 FREE FIRE",
+                callback_data="category:freefire"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "👑 MEMBERSHIP",
+                callback_data="category:membership"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "🍎 IPHONE",
+                callback_data="category:iphone"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "📦 MY ORDERS",
+                callback_data="orders"
+            ),
+            InlineKeyboardButton(
+                "👤 PROFILE",
+                callback_data="profile"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "📞 SUPPORT",
+                callback_data="support"
+            )
+        ],
+    ])
+
+
+def category_keyboard(category):
+
+    buttons = []
+
+    for i, (name, price) in enumerate(
+        PRODUCTS[category]["items"]
+    ):
+
+        buttons.append([
+            InlineKeyboardButton(
+                f"💎 {name} — ₹{price:,}",
+                callback_data=f"product:{category}:{i}"
+            )
+        ])
+
+    buttons.append([
+        InlineKeyboardButton(
+            "🏠 MAIN MENU",
+            callback_data="home"
+        )
+    ])
+
+    return InlineKeyboardMarkup(buttons)
+
+
+# =========================================================
+# START
+# =========================================================
+
+async def start(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+
+    user = update.effective_user
+    USERS.add(user.id)
+
+    text = (
+        "⚡ <b>DARK ROYAL VIP STORE</b> ⚡\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        "👑 <b>EXECUTIVE ELITE STORE</b>\n\n"
+        "💎 Gaming Top-Up\n"
+        "🎮 BGMI / PUBG UC\n"
+        "🔥 Free Fire Diamonds\n"
+        "👑 Membership\n"
+        "🍎 iPhone Store\n\n"
+        "🛡️ Secure Order Management\n"
+        "📦 Order Tracking\n"
+        "📞 Customer Support\n\n"
+        "👇 <b>SELECT YOUR CATEGORY</b>"
+    )
+
+    await update.message.reply_text(
+        text,
+        parse_mode="HTML",
+        reply_markup=main_menu()
+    )
+
+
+# =========================================================
+# SHOP
+# =========================================================
+
+async def shop(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+
+    USERS.add(update.effective_user.id)
+
+    await update.message.reply_text(
+        "💎 <b>VIP SHOP</b>\n\n"
+        "Select a category:",
+        parse_mode="HTML",
+        reply_markup=main_menu()
+    )
+
+
+# =========================================================
+# CALLBACK HANDLER
+# =========================================================
+
+async def callback_handler(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+
+    query = update.callback_query
+
+    await query.answer()
+
+    user = query.from_user
+
+    USERS.add(user.id)
+
+    data = query.data
+
+    # -----------------------------------------------------
+    # HOME
+    # -----------------------------------------------------
+
+    if data == "home":
+
+        await query.edit_message_text(
+            "⚡ <b>DARK ROYAL VIP STORE</b> ⚡\n\n"
+            "👇 Select a category:",
+            parse_mode="HTML",
+            reply_markup=main_menu()
+        )
+
+        return
+
+    # -----------------------------------------------------
+    # CATEGORY
+    # -----------------------------------------------------
+
+    if data.startswith("category:"):
+
+        category = data.split(":")[1]
+
+        product = PRODUCTS[category]
+
+        await query.edit_message_text(
+            f"⚡ <b>{product['title']}</b> ⚡\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            "👇 <b>SELECT YOUR PACK</b>",
+            parse_mode="HTML",
+            reply_markup=category_keyboard(category)
+        )
+
+        return
+
+    # -----------------------------------------------------
+    # PRODUCT
+    # -----------------------------------------------------
+
+    if data.startswith("product:"):
+
+        _, category, index = data.split(":")
+
+        index = int(index)
+
+        name, price = PRODUCTS[category]["items"][index]
+
+        order_id = "ORD-" + uuid.uuid4().hex[:8].upper()
+
+        ORDERS[order_id] = {
+            "id": order_id,
+            "user_id": user.id,
+            "username": user.username or "N/A",
+            "product": name,
+            "category": category,
+            "price": price,
+            "status": "Pending",
+            "created": datetime.now().strftime(
+                "%d-%m-%Y %H:%M:%S"
+            )
+        }
+
+        text = (
+            "🛒 <b>ORDER CREATED</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            f"🆔 Order ID:\n"
+            f"<code>{order_id}</code>\n\n"
+            f"💎 Product:\n"
+            f"<b>{name}</b>\n\n"
+            f"💰 Amount:\n"
+            f"<b>₹{price:,}</b>\n\n"
+            "📌 Status: <b>Pending</b>\n\n"
+            "💳 <b>PAYMENT</b>\n"
+            "Contact support for the current official "
+            "payment instructions.\n\n"
+            f"📩 Support: {SUPPORT}"
+        )
+
+        keyboard = InlineKeyboardMarkup([
+            [
+                InlineKeyboardButton(
+                    "📩 CONTACT SUPPORT",
+                    url="https://t.me/KASHYAPP_1"
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    "🏠 MAIN MENU",
+                    callback_data="home"
+                )
+            ]
+        ])
+
+        await query.edit_message_text(
+            text,
+            parse_mode="HTML",
+            reply_markup=keyboard
+        )
+
+        # -------------------------------------------------
+        # ADMIN NOTIFICATION
+        # -------------------------------------------------
+
+        admin_text = (
+            "🔔 <b>NEW ORDER</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            f"🆔 Order: <code>{order_id}</code>\n"
+            f"👤 Username: @{user.username or 'N/A'}\n"
+            f"👤 User ID: <code>{user.id}</code>\n\n"
+            f"💎 Product: {name}\n"
+            f"💰 Amount: ₹{price:,}\n"
+            "📌 Status: Pending"
+        )
+
+        admin_buttons = InlineKeyboardMarkup([
+            [
+                InlineKeyboardButton(
+                    "✅ APPROVE",
+                    callback_data=f"approve:{order_id}"
+                ),
+                InlineKeyboardButton(
+                    "❌ REJECT",
+                    callback_data=f"reject:{order_id}"
+                )
+            ]
+        ])
+
+        for admin_id in ADMIN_IDS:
+
+            try:
+
+                await context.bot.send_message(
+                    chat_id=admin_id,
+                    text=admin_text,
+                    parse_mode="HTML",
+                    reply_markup=admin_buttons
+                )
+
+            except Exception as error:
+
+                logging.error(
+                    "Admin notification error: %s",
+                    error
+                )
+
+        return
+
+    # -----------------------------------------------------
+    # MY ORDERS
+    # -----------------------------------------------------
+
+    if data == "orders":
+
+        user_orders = [
+            order
+            for order in ORDERS.values()
+            if order["user_id"] == user.id
+        ]
+
+        if not user_orders:
+
+            text = (
+                "📦 <b>MY ORDERS</b>\n\n"
+                "No orders found."
+            )
+
+        else:
+
+            lines = [
+                "📦 <b>MY ORDERS</b>",
+                "━━━━━━━━━━━━━━━━━━━━━━",
+                ""
+            ]
+
+            for order in user_orders[-10:]:
+
+                lines.append(
+                    f"🆔 <code>{order['id']}</code>\n"
+                    f"💎 {order['product']}\n"
+                    f"💰 ₹{order['price']:,}\n"
+                    f"📌 {order['status']}\n"
+                    "━━━━━━━━━━━━"
+                )
+
+            text = "\n".join(lines)
+
+        await query.edit_message_text(
+            text,
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup([
+                [
+                    InlineKeyboardButton(
+                        "🏠 MAIN MENU",
+                        callback_data="home"
+                    )
+                ]
+            ])
+        )
+
+        return
+
+    # -----------------------------------------------------
+    # PROFILE
+    # -----------------------------------------------------
+
+    if data == "profile":
+
+        user_orders = [
+            order
+            for order in ORDERS.values()
+            if order["user_id"] == user.id
+        ]
+
+        text = (
+            "👤 <b>MY PROFILE</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            f"🆔 User ID:\n"
+            f"<code>{user.id}</code>\n\n"
+            f"👤 Username:\n"
+            f"@{user.username or 'N/A'}\n\n"
+            f"📦 Total Orders: "
+            f"<b>{len(user_orders)}</b>"
+        )
+
+        await query.edit_message_text(
+            text,
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup([
+                [
+                    InlineKeyboardButton(
+                        "🏠 MAIN MENU",
+                        callback_data="home"
+                    )
+                ]
+            ])
+        )
+
+        return
+
+    # -----------------------------------------------------
+    # SUPPORT
+    # -----------------------------------------------------
+
+    if data == "support":
+
+        await query.edit_message_text(
+            "📞 <b>VIP SUPPORT</b>\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            "For order/payment support:\n\n"
+            f"👑 {SUPPORT}",
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup([
+                [
+                    InlineKeyboardButton(
+                        "📩 OPEN SUPPORT",
+                        url="https://t.me/KASHYAPP_1"
+                    )
+                ],
+                [
+                    InlineKeyboardButton(
+                        "🏠 MAIN MENU",
+                        callback_data="home"
+                    )
+                ]
+            ])
+        )
+
+        return
+
+    # -----------------------------------------------------
+    # ADMIN APPROVE
+    # -----------------------------------------------------
+
+    if data.startswith("approve:"):
+
+        if user.id not in ADMIN_IDS:
+
+            await query.answer(
+                "❌ Admin access required.",
+                show_alert=True
+            )
+
+            return
+
+        order_id = data.split(":")[1]
+
+        if order_id not in ORDERS:
+
+            await query.answer(
+                "Order not found.",
+                show_alert=True
+            )
+
+            return
+
+        order = ORDERS[order_id]
+
+        order["status"] = "Approved"
+
+        await query.edit_message_text(
+            "✅ <b>ORDER APPROVED</b>\n\n"
+            f"🆔 <code>{order_id}</code>\n"
+            f"💎 {order['product']}\n"
+            f"💰 ₹{order['price']:,}",
+            parse_mode="HTML"
+        )
+
+        try:
+
+            await context.bot.send_message(
+                chat_id=order["user_id"],
+                text=(
+                    "✅ <b>ORDER APPROVED</b>\n\n"
+                    f"🆔 Order: <code>{order_id}</code>\n"
+                    f"💎 {order['product']}\n\n"
+                    "Your order has been approved.\n"
+                    f"📞 Support: {SUPPORT}"
+                ),
+                parse_mode="HTML"
+            )
+
+        except Exception:
+            pass
+
+        return
+
+    # -----------------------------------------------------
+    # ADMIN REJECT
+    # -----------------------------------------------------
+
+    if data.startswith("reject:"):
+
+        if user.id not in ADMIN_IDS:
+
+            await query.answer(
+                "❌ Admin access required.",
+                show_alert=True
+            )
+
+            return
+
+        order_id = data.split(":")[1]
+
+        if order_id not in ORDERS:
+
+            await query.answer(
+                "Order not found.",
+                show_alert=True
+            )
+
+            return
+
+        order = ORDERS[order_id]
+
+        order["status"] = "Rejected"
+
+        await query.edit_message_text(
+            "❌ <b>ORDER REJECTED</b>\n\n"
+            f"🆔 <code>{order_id}</code>",
+            parse_mode="HTML"
+        )
+
+        try:
+
+            await context.bot.send_message(
+                chat_id=order["user_id"],
+                text=(
+                    "❌ <b>ORDER UPDATE</b>\n\n"
+                    f"🆔 Order: <code>{order_id}</code>\n"
+                    "Your order was rejected.\n\n"
+                    f"📞 Support: {SUPPORT}"
+                ),
+                parse_mode="HTML"
+            )
+
+        except Exception:
+            pass
+
+        return
+
+
+# =========================================================
+# ADMIN PANEL
+# =========================================================
+
+async def admin(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+
+    if update.effective_user.id not in ADMIN_IDS:
+
+        await update.message.reply_text(
+            "❌ Admin access required."
+        )
+
+        return
+
+    keyboard = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton(
+                "📊 Statistics",
+                callback_data="admin_stats"
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                "📦 Orders",
+                callback_data="admin_orders"
+            )
+        ]
+    ])
+
+    await update.message.reply_text(
+        "👑 <b>DARK ROYAL ADMIN PANEL</b>\n\n"
+        "Choose an option:",
+        parse_mode="HTML",
+        reply_markup=keyboard
+    )
+
+
+# =========================================================
+# STATS
+# =========================================================
+
+async def stats(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+
+    if update.effective_user.id not in ADMIN_IDS:
+        return
+
+    total = len(ORDERS)
+
+    approved = sum(
+        1
+        for order in ORDERS.values()
+        if order["status"] == "Approved"
+    )
+
+    pending = sum(
+        1
+        for order in ORDERS.values()
+        if order["status"] == "Pending"
+    )
+
+    revenue = sum(
+        order["price"]
+        for order in ORDERS.values()
+        if order["status"] == "Approved"
+    )
+
+    await update.message.reply_text(
+        "📊 <b>STORE STATISTICS</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n\n"
+        f"👥 Users: <b>{len(USERS)}</b>\n"
+        f"📦 Orders: <b>{total}</b>\n"
+        f"⏳ Pending: <b>{pending}</b>\n"
+        f"✅ Approved: <b>{approved}</b>\n"
+        f"💰 Revenue: <b>₹{revenue:,}</b>",
+        parse_mode="HTML"
+    )
+
+
+# =========================================================
+# USERS
+# =========================================================
+
+async def users(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+
+    if update.effective_user.id not in ADMIN_IDS:
+        return
+
+    await update.message.reply_text(
+        f"👥 Registered Users: {len(USERS)}"
+    )
+
+
+# =========================================================
+# STATUS
+# =========================================================
+
+async def status(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE
+):
+
+    await update.message.reply_text(
+        "🟢 <b>DARK ROYAL VIP BOT ONLINE</b>\n\n"
+        "🎮 BGMI: Active\n"
+        "🔥 Free Fire: Active\n"
+        "👑 Membership: Active\n"
+        "🍎 iPhone Store: Active\n"
+        "📦 Orders: Active\n"
+        "🛡️ Admin System: Active",
+        parse_mode="HTML"
+    )
+
+
+# =========================================================
+# MAIN
+# =========================================================
+
+def main():
+
+    if BOT_TOKEN == "PASTE_NEW_BOT_TOKEN_HERE":
+
+        raise RuntimeError(
+            "BOT_TOKEN set करो."
+        )
+
+    app = (
+        Application
+        .builder()
+        .token(BOT_TOKEN)
+        .build()
+    )
+
+    # Commands
+    app.add_handler(
+        CommandHandler("start", start)
+    )
+
+    app.add_handler(
+        CommandHandler("shop", shop)
+    )
+
+    app.add_handler(
+        CommandHandler("admin", admin)
+    )
+
+    app.add_handler(
+        CommandHandler("stats", stats)
+    )
+
+    app.add_handler(
+        CommandHandler("users", users)
+    )
+
+    app.add_handler(
+        CommandHandler("status", status)
+    )
+
+    # Buttons
+    app.add_handler(
+        CallbackQueryHandler(callback_handler)
+    )
+
+    print(
+        "⚡ DARK ROYAL VIP BOT STARTED ⚡"
+    )
+
+    app.run_polling(
+        allowed_updates=Update.ALL_TYPES
+    )
+
+
+if __name__ == "__main__":
+    main()
